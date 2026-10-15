@@ -3,9 +3,8 @@
 #include <cmath>
 
 int main() {
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    const int screenWidth = 800;
-    const int screenHeight = 450;
+    const int screenWidth = 1512;
+    const int screenHeight = 906;
     InitWindow(screenWidth, screenHeight, "Khenggou's game");
 
 struct Bullet {
@@ -22,7 +21,7 @@ struct Bullet {
     int currentBullets = maxBullets;
 
     std::vector<Bullet> bullets;
-    float bulletSpeed = 500.0f;
+    float bulletSpeed = 2000.0f;
 
     Vector2 ammoBarPosition = { 20, 20 };
     int ammoBarWidth = 200;
