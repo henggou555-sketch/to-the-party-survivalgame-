@@ -4,9 +4,10 @@
         {
             "type": "shell",
             "label": "build raylib",
-            "command": "clang",
+            "command": "clang++",
             "args": [
-                "main.c",
+                "-std=c++17",
+                "main.cpp",
                 "-o",
                 "main",
                 "-L/opt/homebrew/lib",
