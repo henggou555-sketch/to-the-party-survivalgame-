@@ -13,9 +13,9 @@ struct Zombie {
     float speed;
     int radius;
     bool alive;
-    bool isSpitter;   // true = acid zombie that shoots, false = normal zombie
-    float shootTimer; // counts up, when it reaches acidShootInterval the spitter shoots
-    int health;       // how many damage points it takes to kill this zombie
+    bool isSpitter;
+    float shootTimer;
+    int health;
 };
 
 struct Coin {
@@ -40,24 +40,20 @@ int main() {
     float playerSpeed = 400.0f;
     int playerRadius = 20;
 
-    // player health: maxHealth is the full amount, currentHealth goes down when zombies hit you
     int maxHealth = 100;
     int currentHealth = maxHealth;
     int zombieDamage = 10;
 
-    // acid shots use the Bullet struct too, but they get their own vector so they only hurt the player
     std::vector<Bullet> acidShots;
     float acidSpeed = 500.0f;
     int acidRadius = 8;
     int acidDamage = 15;
     float acidShootInterval = 2.0f;
-    float spitterRange = 350.0f; // spitters stop walking when they are this close and just shoot
-    // after getting hit you can't get hit again until this timer runs out (so you don't lose all hp in one touch)
+    float spitterRange = 350.0f;
     float damageCooldown = 0.0f;
     float damageCooldownTime = 1.0f;
     bool gameOver = false;
 
-    // all the guns you can buy, in order. you always buy the next one in the list
     std::vector<Gun> guns = {
         { "Pistol",       12, 1, 0   },
         { "Rifle",        20, 2, 20  },
@@ -67,14 +63,12 @@ int main() {
     };
     int currentGun = 0;
 
-    // coins and the gun you own stay when you die, everything else resets
     int coins = 0;
     std::vector<Coin> droppedCoins;
-    int coinRadius = 7;
+    int coinRadius = 10;
 
-    // gameTime is how long this round has lasted, zombies get more health the bigger it gets
     float gameTime = 0.0f;
-    float healthIncreaseTime = 15.0f; // every 15 seconds zombies get +1 health
+    float healthIncreaseTime = 15.0f;
 
     int maxBullets = guns[currentGun].magazineSize;
     int currentBullets = maxBullets;
@@ -90,7 +84,6 @@ int main() {
     int ammoBarWidth = 200;
     int ammoBarHeight = 20;
 
-    // health bar goes under the ammo bar and the out of ammo text
     Vector2 healthBarPosition = { 20, 65 };
     int healthBarWidth = 200;
     int healthBarHeight = 20;
@@ -99,12 +92,9 @@ int main() {
     while (!WindowShouldClose()) {
         float deltaTime = GetFrameTime();
 
-        // when the game is over deltaTime is 0 so nothing moves, spawns or counts down anymore
         if (gameOver) deltaTime = 0.0f;
 
-        // shop on the game over screen
         if (gameOver) {
-            // B buys the next gun if there is one and you have enough coins
             if (IsKeyPressed(KEY_B) && currentGun + 1 < (int)guns.size()) {
                 int nextPrice = guns[currentGun + 1].price;
                 if (coins >= nextPrice) {
@@ -113,7 +103,6 @@ int main() {
                 }
             }
 
-            // ENTER starts a new round. reset everything except coins and currentGun
             if (IsKeyPressed(KEY_ENTER)) {
                 playerPosition = { (float)screenWidth / 2.0f, (float)screenHeight / 2.0f};
                 currentHealth = maxHealth;
@@ -177,15 +166,13 @@ int main() {
             else if (side == 2) spawnPosition = { -30.0f, (float)GetRandomValue(0, screenHeight) };                 
             else                spawnPosition = { (float)screenWidth + 30, (float)GetRandomValue(0, screenHeight) };  
 
-            // 1 in 4 chance the new zombie is a spitter
             bool spitter = (GetRandomValue(1, 4) == 1);
 
-            // starts at 1 health and goes up by 1 every healthIncreaseTime seconds
             int zombieHealth = 1 + (int)(gameTime / healthIncreaseTime);
 
             Zombie newZombie = {
                 .position = spawnPosition,
-                .speed = spitter ? 120.0f : 200.0f, // spitters are slower
+                .speed = spitter ? 120.0f : 200.0f,
                 .radius = 18,
                 .alive = true,
                 .isSpitter = spitter,
@@ -201,7 +188,6 @@ int main() {
                 float dirY = playerPosition.y - zombie.position.y;
                 float dist = sqrtf(dirX * dirX + dirY * dirY);
 
-                // normal zombies always walk at you, spitters stop once they are in range
                 bool shouldMove = !zombie.isSpitter || dist > spitterRange;
 
                 if (dist > 0 && shouldMove) {
@@ -209,8 +195,6 @@ int main() {
                     zombie.position.y += (dirY / dist) * zombie.speed * deltaTime;
                 }
 
-                // spitter shooting: same direction math as when the player shoots at the mouse
-                // but aimed at the player instead
                 if (zombie.isSpitter && dist <= spitterRange && dist > 0) {
                     zombie.shootTimer += deltaTime;
                     if (zombie.shootTimer >= acidShootInterval) {
@@ -227,7 +211,6 @@ int main() {
             }
         }
 
-        // move the acid shots and check if they hit the player
         for (auto& acid : acidShots) {
             if (!acid.active) continue;
 
@@ -246,7 +229,6 @@ int main() {
 
             if (acidDistance < (acidRadius + playerRadius)) {
                 acid.active = false;
-                // uses the same damage cooldown as zombie hits so you cant get hit by everything at once
                 if (damageCooldown <= 0 && !gameOver) {
                     currentHealth -= acidDamage;
                     damageCooldown = damageCooldownTime;
@@ -259,11 +241,8 @@ int main() {
             }
         }
 
-        // count the cooldown down every frame, same idea as spawnTimer but going down
         if (damageCooldown > 0) damageCooldown -= deltaTime;
 
-        // zombie hits player: same distance check as bullet vs zombie
-        // if the distance between centers is less than both radiuses added together they are touching
         for (auto& zombie : zombies) {
             if (!zombie.alive) continue;
 
@@ -282,9 +261,6 @@ int main() {
             }
         }
 
-        // zombies dont overlap each other
-        // check every pair of zombies (j starts at i + 1 so each pair is only checked once)
-        // if they overlap, push both of them away from each other by half of the overlap
         for (size_t i = 0; i < zombies.size(); i++) {
             for (size_t j = i + 1; j < zombies.size(); j++) {
                 float zx = zombies[j].position.x - zombies[i].position.x;
@@ -305,9 +281,6 @@ int main() {
             }
         }
 
-        // zombies dont overlap the player
-        // this goes after the damage check so the zombie still touches you long enough to hit you
-        // only the zombie gets pushed so zombies cant shove the player around
         for (auto& zombie : zombies) {
             float px = zombie.position.x - playerPosition.x;
             float py = zombie.position.y - playerPosition.y;
@@ -344,13 +317,11 @@ int main() {
 
                 if (hitDistance < (12 + zombie.radius)) {
                     bullet.active = false;
-                    // bullets take away health now instead of killing right away
                     zombie.health -= guns[currentGun].damage;
 
                     if (zombie.health <= 0) {
                         zombie.alive = false;
 
-                        // drop a coin where the zombie died, spitters are worth more
                         Coin newCoin = {
                             .position = zombie.position,
                             .value = zombie.isSpitter ? 3 : 1,
@@ -363,7 +334,6 @@ int main() {
             }
         }
 
-        // pick up coins by walking over them
         for (auto& coin : droppedCoins) {
             if (!coin.active) continue;
 
@@ -397,7 +367,6 @@ int main() {
         float ammoPercentage = (float)currentBullets / (float)maxBullets;
         int currentAmmoBarWidth = (int)(ammoBarWidth * ammoPercentage);
 
-        // same as the ammo bar math, how much of the bar is filled
         float healthPercentage = (float)currentHealth / (float)maxHealth;
         int currentHealthBarWidth = (int)(healthBarWidth * healthPercentage);
 
@@ -413,10 +382,8 @@ int main() {
 
         for (const auto& zombie : zombies) {
             if (zombie.alive) {
-                // spitters are purple so you can tell them apart
                 Color zombieColor = zombie.isSpitter ? PURPLE : DARKGREEN;
                 DrawCircleV(zombie.position, zombie.radius, zombieColor);
-                // show the zombies health in the middle of it
                 DrawText(TextFormat("%d", zombie.health), zombie.position.x - 5, zombie.position.y - 7, 14, WHITE);
             }
         }
@@ -430,7 +397,6 @@ int main() {
                 DrawCircleV(bullet.position, 5, MAROON);
             }
         }
-        // player flashes red while the damage cooldown is going so you can see you got hit
         Color playerColor = (damageCooldown > 0) ? RED : BLUE;
         DrawCircleV(playerPosition, playerRadius, playerColor);
 
@@ -452,7 +418,6 @@ int main() {
         DrawText(TextFormat("HP: %d / %d", currentHealth, maxHealth),
                  healthBarPosition.x + healthBarWidth + 15, healthBarPosition.y, 18, DARKGRAY);
 
-        // coins, gun and time survived under the health bar
         DrawText(TextFormat("COINS: %d", coins), healthBarPosition.x, healthBarPosition.y + 35, 18, DARKGRAY);
         DrawText(TextFormat("GUN: %s (dmg %d)", guns[currentGun].name, guns[currentGun].damage),
                  healthBarPosition.x, healthBarPosition.y + 60, 18, DARKGRAY);
@@ -461,7 +426,6 @@ int main() {
         if (gameOver) {
             DrawText("GAME OVER", screenWidth / 2 - MeasureText("GAME OVER", 60) / 2, screenHeight / 2 - 30, 60, RED);
 
-            // shop text
             const char* shopText;
             if (currentGun + 1 < (int)guns.size()) {
                 Gun nextGun = guns[currentGun + 1];
