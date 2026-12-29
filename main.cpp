@@ -16,6 +16,7 @@ Input ReadInput() {
     in.hint = IsKeyPressed(KEY_H);
     in.heal = IsKeyPressed(KEY_F);
     in.use = IsKeyPressed(KEY_E);
+    in.mute = IsKeyPressed(KEY_M);
     in.back = IsKeyPressed(KEY_ESCAPE);
     for (int i = 0; i <= 9; i++) {
         if (IsKeyPressed(KEY_ZERO + i) || IsKeyPressed(KEY_KP_0 + i)) in.number = i;
@@ -32,7 +33,8 @@ int main() {
 
     Game game;
     StartGame(game);
-    while (!WindowShouldClose()) {
+    game.onTitle = true;
+    while (!WindowShouldClose() && !game.quit) {
         Input in = ReadInput();
         UpdateGame(game, in, GetFrameTime());
         BeginDrawing();

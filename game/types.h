@@ -20,6 +20,7 @@ struct Input {
     bool hint = false;
     bool heal = false;
     bool use = false;
+    bool mute = false;
     bool back = false;      // Escape
     int number = -1;        // number key 0 to 9
 };
@@ -45,6 +46,7 @@ struct Zombie {
     int facing;         // 0 = down, 1 = up, 2 = left, 3 = right
     float walkTimer;
     float hurtTimer;
+    float groanTimer;
     bool awake;         // sleeping zombies stand still until they notice the player
 };
 
@@ -88,6 +90,8 @@ enum Panel { NO_PANEL, READING, KEYPAD, JUKEBOX, WIRES };
 enum FadeState { NO_FADE, FADE_OUT, FADE_IN };
 
 struct Game {
+    bool onTitle = false, paused = false, quit = false;
+
     // player
     Vector2 player = { 0, 0 };  // the spot on the ground between the player's feet
     float playerSpeed = 250.0f;

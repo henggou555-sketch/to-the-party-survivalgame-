@@ -23,9 +23,11 @@ inline void HurtPlayer(Game& g, int damage) {
     if (g.damageCooldown > 0 || g.gameOver) return;
     g.health -= damage;
     g.damageCooldown = 1.0f;
+    Play("hurt");
     if (g.health <= 0) {
         g.health = 0;
         g.gameOver = true;
+        Play("gameover");
     }
 }
 
@@ -40,11 +42,12 @@ inline void Shoot(Game& g, const Input& in) {
     g.bullets.push_back({ g.player, { dx / distance * 2000, dy / distance * 2000 }, gun.damage, true });
     g.loaded[g.gun]--;
     g.fireTimer = gun.fireDelay;
-    PlaySound(gunSound);
+    PlayGunSound();
 }
 
 inline void Reload(Game& g) {
     int room = GUNS[g.gun].magazineSize - g.loaded[g.gun];
+    if (room > 0) Play("reload");
     if (g.gun == 0) g.loaded[0] += room;    // the pistol never runs out
     else {
         int bullets = std::min(room, g.spareAmmo);
@@ -57,6 +60,7 @@ inline void Reload(Game& g) {
 inline void KillZombie(Game& g, Zombie& zombie) {
     zombie.alive = false;
     g.kills++;
+    Play("die");
     g.droppedCoins.push_back({ zombie.position, zombie.type == NORMAL ? 1 : zombie.type == SPITTER ? 3 : 60, 0, true });
     if (GetRandomValue(1, 5) == 1) g.droppedCoins.push_back({ { zombie.position.x + 26, zombie.position.y + 4 }, 0, 12, true });
 }
@@ -76,6 +80,12 @@ inline void UpdateZombies(Game& g, float dt) {
             // wake up when the player is close or can be seen
             if (distance > 480 || (distance > 170 && !ClearLine(g, zombie.position, g.player, 2))) continue;
             zombie.awake = true;
+            Play(zombie.type == BOSS ? "roar" : "groan1");
+        }
+        zombie.groanTimer -= dt;
+        if (zombie.groanTimer <= 0) {
+            if (zombie.groanTimer > -1 && distance < 700) Play(zombie.type == BOSS ? "roar" : GetRandomValue(0, 1) ? "groan1" : "groan2");
+            zombie.groanTimer = GetRandomValue(50, 140) / 10.0f;
         }
 
         bool canSpit = zombie.type != NORMAL && distance < SPITTER_RANGE && ClearLine(g, zombie.position, g.player, 4);
@@ -96,6 +106,7 @@ inline void UpdateZombies(Game& g, float dt) {
             zombie.shootTimer += dt;
             if (zombie.shootTimer >= ACID_SHOOT_INTERVAL && distance > 0) {
                 zombie.shootTimer = 0;
+                Play("spit");
                 Vector2 aim = { (g.player.x - zombie.position.x) / distance, (g.player.y - zombie.position.y) / distance };
                 g.acid.push_back({ zombie.position, { aim.x * ACID_SPEED, aim.y * ACID_SPEED }, 15, true });
                 if (zombie.type == BOSS) {
@@ -150,6 +161,7 @@ inline void UpdateBullets(Game& g, float dt) {
                 bullet.active = false;
                 zombie.health -= bullet.damage;
                 zombie.hurtTimer = 0.1f;
+                Play("hit");
                 if (zombie.health <= 0) KillZombie(g, zombie);
             }
         }
@@ -171,6 +183,7 @@ inline void PickUpCoins(Game& g) {
             g.coins += coin.value;
             g.spareAmmo += coin.ammo;
             coin.active = false;
+            Play("coin");
         }
     }
 }

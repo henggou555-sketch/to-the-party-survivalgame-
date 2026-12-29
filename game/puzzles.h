@@ -128,6 +128,7 @@ inline void StartPuzzles(Game& g) {
 
 inline void Read(Game& g, const std::string& title, const std::string& text) {
     g.panel = READING;
+    Play("paper");
     g.readTitle = title;
     g.readText = text;
 }
@@ -197,6 +198,7 @@ inline void BuyHint(Game& g) {
         if (g.coins < HINT_PRICE) {
             // hints you already paid for can be read again for free
             if (bought > 0) Read(g, "HINT 1", HintText(g, 1));
+            Play("wrong");
             Say(g, TextFormat("You need %d more coins for a hint", HINT_PRICE - g.coins), 3);
             return;
         }
@@ -208,6 +210,7 @@ inline void BuyHint(Game& g) {
 
 inline void SolvePuzzle(Game& g) {
     g.solved[g.floor] = true;
+    Play("solved");
     g.panel = NO_PANEL;
     Say(g, g.zombies.empty() ? "Puzzle solved!" : "Puzzle solved! Now beat the rest of the zombies", 4);
 }
@@ -237,11 +240,13 @@ inline void FlipSwitch(Game& g, int color) {
         g.switchOn[color] = true;
         g.switchStep++;
         if (g.switchStep == 4) SolvePuzzle(g);
-        else Say(g, "Click! The lights flicker...", 2);
+        else Play("click");
+        if (g.switchStep < 4) Say(g, "Click! The lights flicker...", 2);
     }
     else {
         for (bool& on : g.switchOn) on = false;
         g.switchStep = 0;
+        Play("wrong");
         Say(g, "BZZT! Wrong order. All the switches turned off", 3);
     }
 }
@@ -286,13 +291,17 @@ inline void UpdateKeypad(Game& g, const Input& in) {
     }
     if (pressed < 0) return;
     g.typed += (char)('0' + pressed);
+    Play("click");
     if (g.typed.size() < 4) return;
     const int* code = g.floor == 1 ? g.lobbyCode : g.bossCounts;
     bool right = true;
     for (int i = 0; i < 4; i++) right = right && g.typed[i] - '0' == code[i];
     g.typed.clear();
     if (right) SolvePuzzle(g);
-    else Say(g, "Wrong code", 2);
+    else {
+        Play("wrong");
+        Say(g, "Wrong code", 2);
+    }
 }
 
 const float NOTE_SECONDS = 0.65f;
@@ -301,6 +310,9 @@ inline void UpdateJukebox(Game& g, const Input& in, float dt) {
     int length = g.songRound + 3;
     g.songTimer += dt;
     if (g.songPlaying) {
+        // play each note at the moment its color lights up
+        int step = (int)floorf(g.songTimer / NOTE_SECONDS), before = (int)floorf((g.songTimer - dt) / NOTE_SECONDS);
+        if (step != before && step >= 0 && step < length) Play(TextFormat("note%d", g.song[step]));
         if (g.songTimer >= length * NOTE_SECONDS) {
             g.songPlaying = false;
             g.songStep = 0;
@@ -314,8 +326,10 @@ inline void UpdateJukebox(Game& g, const Input& in, float dt) {
     }
     if (pressed < 0) return;
     g.songPressed = pressed;
+    Play(TextFormat("note%d", pressed));
     g.songTimer = 0;
     if (g.song[g.songStep] != pressed) {
+        Play("wrong");
         Say(g, "Wrong color! Watch again", 2);
         g.songPlaying = true;
         g.songTimer = -1.0f;

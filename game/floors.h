@@ -159,6 +159,7 @@ inline void SpawnFloorZombies(Game& g) {
 inline void EnterFloor(Game& g, int floor, bool fromAbove) {
     bool cameOut = floor == 0 && g.floor > 0;
     g.floor = floor;
+    if (floor != TOP_FLOOR) StopSound(GetSound("party"));
     g.bullets.clear();
     g.acid.clear();
     g.zombies.clear();
@@ -182,6 +183,7 @@ inline void EnterFloor(Game& g, int floor, bool fromAbove) {
 inline void ChangeFloor(Game& g, int floor, bool fromAbove) {
     if (g.fade != NO_FADE) return;
     g.fade = FADE_OUT;
+    Play("door");
     g.fadeTimer = 0;
     g.nextFloor = floor;
     g.nextFromAbove = fromAbove;
@@ -208,6 +210,7 @@ inline void UpdateFloor(Game& g, float dt) {
         g.floorCleared[g.floor] = true;
         if (plan.zombies > 0) {
             g.coins += g.floor * 10;
+            Play("solved");
             Say(g, TextFormat("Floor cleared! +%d coins", g.floor * 10), 4);
         }
     }

@@ -40,6 +40,7 @@ inline void BuyItem(Game& g, int i) {
         return;
     }
     if (g.coins < item.price) {
+        Play("wrong");
         Say(g, TextFormat("You need %d more coins", item.price - g.coins), 2);
         return;
     }
@@ -52,6 +53,7 @@ inline void BuyItem(Game& g, int i) {
     }
     else if (i == 0) g.bandages++;
     else             g.spareAmmo += AMMO_AMOUNT;
+    Play("buy");
     Say(g, TextFormat("Bought: %s", item.name), 2);
 }
 
@@ -70,6 +72,7 @@ inline void UseBandage(Game& g) {
     else if (g.health >= g.maxHealth) Say(g, "You are already at full health", 2);
     else {
         g.bandages--;
+        Play("buy");
         g.health = std::min(g.health + BANDAGE_HEAL, g.maxHealth);
     }
 }
