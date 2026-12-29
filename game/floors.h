@@ -50,7 +50,7 @@ inline std::vector<FloorPlan> MakeFloorPlans() {
 
     plans[2] = { "Offices", "office", 34, 20, 8, 2,
         { { 0, 9.5f, 7, 0.5f }, { 11, 9.5f, 12, 0.5f }, { 27, 9.5f, 7, 0.5f }, { 17, 13, 0.5f, 7 } },
-        { { "bookshelf", 8, 1.4f }, { "clock", 10.5f, -1.2f }, { "bookshelf2", 12, 1.4f }, { "window", 15, -0.9f }, { "paper", 17.2f, -1.0f }, { "windowbroken", 19.5f, -0.9f },
+        { { "bookshelf", 8, 1.4f }, { "clock", 10.5f, -1.2f }, { "bookshelf2", 12, 1.4f }, { "window", 15, -0.9f }, { "windowbroken", 19.5f, -0.9f },
           { "painting", 23, -0.8f }, { "bookshelf", 25.5f, 1.4f }, { "cooler", 27.4f, 1.3f }, { "plant", 33, 1.4f }, { "trash", 1, 1 },
           { "desk", 8, 5 }, { "chair", 8, 5.9f }, { "desk", 12.5f, 5 }, { "chair", 12.5f, 5.9f }, { "deskbroken", 17, 5 }, { "chair", 18, 5.8f },
           { "desk2", 21.5f, 5 }, { "chair", 21.5f, 5.9f }, { "desk", 26, 5 }, { "chair", 26, 5.9f }, { "copier", 1.5f, 8.8f }, { "boxes", 32, 8.8f },
@@ -69,7 +69,7 @@ inline std::vector<FloorPlan> MakeFloorPlans() {
 
     plans[4] = { "Cafe", "cafe", 34, 20, 10, 4,
         { { 7, 8.8f, 7, 0.5f }, { 25, 11, 0.5f, 9 } },
-        { { "menu", 12, -0.9f }, { "coffeebar", 12, 4 }, { "barshelf", 16.8f, 1.2f }, { "clock", 9.3f, -1.2f }, { "painting", 20, -0.8f }, { "paper2", 21.8f, -1.0f }, { "windowbroken", 24.5f, -0.9f },
+        { { "menu", 12, -0.9f }, { "coffeebar", 12, 4 }, { "barshelf", 16.8f, 1.2f }, { "clock", 9.3f, -1.2f }, { "painting", 20, -0.8f }, { "jukebox", 22.6f, 1.5f }, { "windowbroken", 24.5f, -0.9f },
           { "plant", 1, 1.5f }, { "plant", 27, 1.4f }, { "vending", 33, 1.5f }, { "stool", 10, 5 }, { "stool", 12, 5 }, { "stool", 14, 5 }, { "roundtable", 20, 6 }, { "roundtable", 28.5f, 7 },
           { "roundtable", 4, 11 }, { "roundtable", 10, 12.6f }, { "roundtable", 17, 12 }, { "roundtable", 22, 15 }, { "roundtable", 6, 17 }, { "roundtable", 14, 17.5f },
           { "sofa2", 29.5f, 14 }, { "lowtable", 29.5f, 16 }, { "sofa2", 29.5f, 19 }, { "bookshelf", 33, 12.5f }, { "trash", 1, 19.2f }, { "plant", 24, 19.2f }, { "boxes", 1.4f, 6 },
@@ -78,7 +78,7 @@ inline std::vector<FloorPlan> MakeFloorPlans() {
     plans[5] = { "Records Room", "archive", 34, 20, 12, 5,
         { { 7, 9, 9, 0.5f }, { 20, 9, 8, 0.5f }, { 13, 13.5f, 0.5f, 6.5f }, { 23, 13.5f, 0.5f, 6.5f } },
         { { "bookshelf", 7, 1.4f }, { "bookshelf2", 9, 1.4f }, { "bookshelf", 11, 1.4f }, { "bookshelf", 13, 1.4f }, { "whiteboard", 16, -0.9f }, { "bookshelf2", 19, 1.4f }, { "bookshelf", 21, 1.4f },
-          { "windowbroken", 23.5f, -0.9f }, { "cabinet", 25.6f, 1.2f }, { "cabinet", 26.8f, 1.2f }, { "copier", 33, 1.5f }, { "bookshelf", 8, 5.6f }, { "bookshelf2", 10, 5.6f }, { "bookshelf", 12, 5.6f },
+          { "windowbroken", 23.5f, -0.9f }, { "cabinet", 25.6f, 1.2f }, { "copier", 33, 1.5f }, { "bookshelf", 8, 5.6f }, { "bookshelf2", 10, 5.6f }, { "bookshelf", 12, 5.6f },
           { "bookshelf", 21, 5.6f }, { "bookshelf2", 23, 5.6f }, { "bookshelf", 25, 5.6f }, { "sofa", 4, 13 }, { "lowtable", 4, 15 }, { "sofa", 4, 18.6f }, { "plant", 1, 11 }, { "boxes", 1.5f, 7 },
           { "meeting", 18.2f, 15 }, { "chair", 16.5f, 13 }, { "chair", 20, 13 }, { "cabinet", 14.6f, 19 }, { "cabinet", 15.8f, 19 }, { "trash", 21.8f, 19.2f },
           { "bookshelf", 26, 13.5f }, { "bookshelf2", 28, 13.5f }, { "bookshelf", 30, 13.5f }, { "bookshelf2", 26, 18 }, { "bookshelf", 28, 18 }, { "bookshelf", 30, 18 }, { "plant", 33, 19.2f },
@@ -86,7 +86,7 @@ inline std::vector<FloorPlan> MakeFloorPlans() {
 
     plans[6] = { "Boss Office", "boss", 34, 20, 6, 5, {},
         { { "rug2", 17, 13 }, { "bossdesk", 17, 5 }, { "chair", 17, 3.3f }, { "bookshelf", 8, 1.4f }, { "bookshelf", 25.6f, 1.4f }, { "window", 14, -0.9f }, { "windowbroken", 20, -0.9f },
-          { "sofa2", 5, 9 }, { "lowtable", 5, 11 }, { "sofa2", 29, 9 }, { "lowtable", 29, 11 }, { "barshelf", 1.8f, 16 }, { "stool", 3.6f, 17 }, { "stool", 3.6f, 18.3f },
+          { "sofa2", 5, 9 }, { "lowtable", 5, 11 }, { "sofa2", 29, 9 }, { "lowtable", 29, 11 }, { "barshelf", 1.8f, 16 }, 
           { "cabinet", 33.2f, 13 }, { "cabinet", 33.2f, 15 }, { "speaker", 11, 1.2f }, { "speaker", 23, 1.2f },
           { "blood", 13, 9 }, { "blood", 21, 16 }, { "slime", 9, 15 }, { "papers", 20, 6.6f }, { "rubble", 20, 2 }, { "blood", 26, 5 } } };
 
@@ -104,12 +104,28 @@ inline const FloorPlan& Plan(int floor) {
 
 inline Texture2D& InsideArt(const std::string& name) { return Art("inside/" + name); }
 
+// The boss puzzle is about counting things, so their number changes every game.
+inline std::vector<Furniture> FurnitureOnFloor(const Game& g) {
+    std::vector<Furniture> furniture = Plan(g.floor).furniture;
+    if (g.floor == 6) {
+        const Furniture extras[4][6] = {
+            { { "plant", 1, 6.5f }, { "plant", 33, 6.5f }, { "plant", 12, 19.2f }, { "plant", 22, 19.2f }, { "plant", 33, 19.2f }, { "plant", 7, 19.2f } },
+            { { "painting", 17.6f, -0.8f }, { "painting", 6.1f, -0.8f }, { "painting", 9.7f, -0.8f } },
+            { { "clock", 12.2f, -1.2f }, { "clock", 22.2f, -1.2f }, { "clock", 27, -1.2f }, { "clock", 16.1f, -1.2f } },
+            { { "stool", 3.8f, 15.4f }, { "stool", 3.8f, 16.8f }, { "stool", 5.4f, 16.1f }, { "stool", 2, 18 } }
+        };
+        for (int kind = 0; kind < 4; kind++)
+            for (int i = 0; i < g.bossCounts[kind]; i++) furniture.push_back(extras[kind][i]);
+    }
+    return furniture;
+}
+
 inline void FindInsideSolids(Game& g) {
     const FloorPlan& plan = Plan(g.floor);
     float w = plan.width * GRID, h = plan.height * GRID;
     g.solids = { { -100, -200, w + 200, 200 }, { -100, h, w + 200, 200 }, { -100, -200, 100, h + 400 }, { w, -200, 100, h + 400 } };
     for (const Rectangle& wall : plan.walls) g.solids.push_back({ wall.x * GRID, wall.y * GRID, wall.width * GRID, wall.height * GRID });
-    for (const Furniture& item : plan.furniture) {
+    for (const Furniture& item : FurnitureOnFloor(g)) {
         float depth = SolidDepth(item.art);
         if (depth == 0) continue;
         float width = InsideArt(item.art).width * ART_SCALE - 6;
@@ -131,6 +147,11 @@ inline void SpawnFloorZombies(Game& g) {
         zombie.awake = false;
         zombie.facing = GetRandomValue(0, 3);
         g.zombies.push_back(zombie);
+    }
+    if (g.floor == 6) {
+        Zombie boss = MakeZombie(BOSS, { 17 * GRID, 10 * GRID }, 150, 95);
+        boss.awake = false;
+        g.zombies.push_back(boss);
     }
 }
 
@@ -183,7 +204,7 @@ inline void UpdateFade(Game& g, float dt) {
 
 inline void UpdateFloor(Game& g, float dt) {
     const FloorPlan& plan = Plan(g.floor);
-    if (!g.floorCleared[g.floor] && g.zombies.empty()) {
+    if (!g.floorCleared[g.floor] && g.zombies.empty() && (g.solved[g.floor] || plan.zombies == 0)) {
         g.floorCleared[g.floor] = true;
         if (plan.zombies > 0) {
             g.coins += g.floor * 10;
@@ -195,7 +216,7 @@ inline void UpdateFloor(Game& g, float dt) {
     bool atTop = g.player.y < 24, atBottom = g.player.y > plan.height * GRID - 24;
     if (atTop && g.floor < TOP_FLOOR && fabsf(g.player.x - STAIRS_UP_X * GRID) < 44) {
         if (FloorIsClear(g)) ChangeFloor(g, g.floor + 1, false);
-        else if (g.messageTimer <= 0) Say(g, TextFormat("Locked! Zombies left: %d", (int)g.zombies.size()), 2);
+        else if (g.messageTimer <= 0) Say(g, g.solved[g.floor] ? "Locked! Beat all the zombies first" : "Locked! Solve this floor's puzzle to open the stairs", 2);
     }
     if (atTop && g.floor > 1 && fabsf(g.player.x - STAIRS_DOWN_X * GRID) < 44) ChangeFloor(g, g.floor - 1, true);
     if (atBottom && g.floor == 1 && fabsf(g.player.x - FRONT_DOOR_X * GRID) < 50) ChangeFloor(g, 0, false);
@@ -241,7 +262,7 @@ inline void DrawInside(const Game& g, Layers& layers) {
     }
 
     // flat things on the floor first, then everything that stands up
-    for (const Furniture& item : plan.furniture) {
+    for (const Furniture& item : FurnitureOnFloor(g)) {
         float x = item.x * GRID, y = item.y * GRID;
         bool standing = SolidDepth(item.art) > 0 || item.art == "chair" || item.art == "balloons";
         if (standing) layers.push_back({ y - SolidDepth(item.art) / 2, [item, x, y] { DrawArt("inside/" + item.art, x, y + 2); } });

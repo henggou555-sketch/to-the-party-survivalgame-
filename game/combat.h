@@ -1,6 +1,7 @@
 #pragma once
 #include "assets.h"
 #include "movement.h"
+#include "raymath.h"
 
 const float ACID_SPEED = 400.0f;
 const float SPITTER_RANGE = 350.0f;
@@ -56,7 +57,7 @@ inline void Reload(Game& g) {
 inline void KillZombie(Game& g, Zombie& zombie) {
     zombie.alive = false;
     g.kills++;
-    g.droppedCoins.push_back({ zombie.position, zombie.type == NORMAL ? 1 : 3, 0, true });
+    g.droppedCoins.push_back({ zombie.position, zombie.type == NORMAL ? 1 : zombie.type == SPITTER ? 3 : 60, 0, true });
     if (GetRandomValue(1, 5) == 1) g.droppedCoins.push_back({ { zombie.position.x + 26, zombie.position.y + 4 }, 0, 12, true });
 }
 
@@ -79,7 +80,7 @@ inline void UpdateZombies(Game& g, float dt) {
 
         bool canSpit = zombie.type != NORMAL && distance < SPITTER_RANGE && ClearLine(g, zombie.position, g.player, 4);
         bool walking = !(zombie.type == SPITTER && canSpit) && distance > g.playerRadius + zombie.radius;
-        Vector2 way = WayToPlayer(g, zombie.position, zombie.radius);
+        Vector2 way = WayToPlayer(g, zombie.position, std::min(zombie.radius, 20));
         if (walking) {
             zombie.position.x += way.x * zombie.speed * dt;
             zombie.position.y += way.y * zombie.speed * dt;
@@ -97,6 +98,13 @@ inline void UpdateZombies(Game& g, float dt) {
                 zombie.shootTimer = 0;
                 Vector2 aim = { (g.player.x - zombie.position.x) / distance, (g.player.y - zombie.position.y) / distance };
                 g.acid.push_back({ zombie.position, { aim.x * ACID_SPEED, aim.y * ACID_SPEED }, 15, true });
+                if (zombie.type == BOSS) {
+                    // the boss spits three at once
+                    for (float turn : { -0.35f, 0.35f }) {
+                        Vector2 side = Vector2Rotate(aim, turn);
+                        g.acid.push_back({ zombie.position, { side.x * ACID_SPEED, side.y * ACID_SPEED }, 15, true });
+                    }
+                }
             }
         }
         if (distance < g.playerRadius + zombie.radius + 6) HurtPlayer(g, zombie.type == BOSS ? 25 : 10);
@@ -124,7 +132,7 @@ inline void UpdateZombies(Game& g, float dt) {
             zombie.position.x = g.player.x + (zombie.position.x - g.player.x) / distance * apart;
             zombie.position.y = g.player.y + (zombie.position.y - g.player.y) / distance * apart;
         }
-        StayOutOfSolids(g, zombie.position, zombie.radius);
+        StayOutOfSolids(g, zombie.position, std::min(zombie.radius, 20));
     }
 }
 

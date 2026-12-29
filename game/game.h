@@ -1,7 +1,7 @@
 #pragma once
 #include "floors.h"
 #include "outside.h"
-#include "shop.h"
+#include "party.h"
 
 inline void StartGame(Game& g) {
     g = Game();
@@ -13,6 +13,7 @@ inline void StartGame(Game& g) {
     g.camera.zoom = 1.0f;
     g.camera.target = g.player;
     ResetGround(g.seed);
+    StartPuzzles(g);
     Say(g, "Follow the arrow to the office. Your family is at the party on the top floor!", 7);
 }
 
@@ -81,6 +82,11 @@ inline void TryAgain(Game& g) {
 inline void UpdateGame(Game& g, const Input& in, float dt) {
     dt = std::min(dt, 0.05f);
     if (g.messageTimer > 0) g.messageTimer -= dt;
+    if (g.won) {
+        g.partyTimer += dt;
+        if (in.enter) StartGame(g);
+        return;
+    }
     if (g.gameOver) {
         if (in.enter) TryAgain(g);
         return;
@@ -92,6 +98,10 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
     }
     if (g.shopOpen) {
         UpdateShop(g, in);
+        return;
+    }
+    if (g.panel != NO_PANEL) {
+        UpdatePanel(g, in, dt);
         return;
     }
     bool clickedShop = in.firePressed && CheckCollisionPointRec(in.mouse, SHOP_BUTTON);
@@ -130,7 +140,15 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
     PickUpCoins(g);
     CleanUp(g);
 
-    if (g.floor > 0) UpdateFloor(g, dt);
+    if (g.floor > 0) {
+        UpdateFloor(g, dt);
+        if (g.floor == TOP_FLOOR) UpdateParty(g, dt);
+        if (in.use && !g.gameOver) {
+            std::vector<Thing> things = ThingsOnFloor(g);
+            int nearest = NearestThing(g, things);
+            if (nearest >= 0) UseThing(g, things[nearest]);
+        }
+    }
     else {
         SpawnOutsideZombies(g, dt);
         if (AtOfficeDoor(g)) ChangeFloor(g, 1, false);
@@ -140,7 +158,11 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
 inline void DrawWorld(const Game& g) {
     // things lower on the screen are closer to us, so draw from top to bottom
     Layers layers;
-    if (g.floor > 0) DrawInside(g, layers);
+    if (g.floor > 0) {
+        DrawInside(g, layers);
+        DrawThings(g, layers);
+        if (g.floor == TOP_FLOOR) DrawFamily(g, layers);
+    }
     else {
         DrawGround(g);
         for (const Prop& prop : PropsNear(g, g.player)) {
@@ -188,8 +210,28 @@ inline void DrawHud(const Game& g) {
     DrawText(TextFormat("TIME: %d   KILLS: %d", (int)g.gameTime, g.kills), 22, 132, 18, WHITE);
     if (g.floor > 0) {
         const char* where = TextFormat("FLOOR %d / %d   %s", g.floor, TOP_FLOOR, Plan(g.floor).name);
+        DrawRectangleRounded({ SCREEN_W / 2 - 230, 8, 460, 62 }, 0.25f, 4, Fade(BLACK, 0.5f));
         DrawCenteredText(where, 16, 24, WHITE);
-        if (!g.zombies.empty()) DrawCenteredText(TextFormat("ZOMBIES LEFT: %d", (int)g.zombies.size()), 46, 18, { 255, 140, 120, 255 });
+        if (g.floor < TOP_FLOOR) {
+            const char* puzzle = g.solved[g.floor] ? "PUZZLE: SOLVED" : "PUZZLE: NOT SOLVED";
+            if (g.floorCleared[g.floor]) DrawCenteredText("THE STAIRS ARE OPEN!", 46, 18, { 140, 230, 120, 255 });
+            else DrawCenteredText(TextFormat("ZOMBIES LEFT: %d     %s", (int)g.zombies.size(), puzzle), 46, 18, { 255, 170, 130, 255 });
+        }
+        for (const Zombie& zombie : g.zombies) {
+            if (zombie.type != BOSS || !zombie.awake) continue;
+            DrawRectangle(SCREEN_W / 2 - 304, 76, 608, 26, { 27, 26, 38, 255 });
+            DrawRectangle(SCREEN_W / 2 - 300, 80, 600 * zombie.health / zombie.maxHealth, 18, { 200, 50, 50, 255 });
+            DrawCenteredText("THE BOSS", 80, 18, WHITE);
+        }
+        std::vector<Thing> things = ThingsOnFloor(g);
+        int nearest = NearestThing(g, things);
+        if (nearest >= 0 && g.panel == NO_PANEL && !g.shopOpen) {
+            const char* prompt = TextFormat("E: %s", things[nearest].label.c_str());
+            Vector2 spot = GetWorldToScreen2D({ g.player.x, g.player.y + 44 }, g.camera);
+            int width = MeasureText(prompt, 20);
+            DrawRectangleRounded({ spot.x - width / 2 - 10, spot.y, width + 20.0f, 30 }, 0.4f, 4, Fade(BLACK, 0.7f));
+            DrawText(prompt, spot.x - width / 2, spot.y + 5, 20, { 255, 226, 122, 255 });
+        }
     }
     DrawText(TextFormat("BANDAGES: %d  (F)", g.bandages), 22, 154, 18, WHITE);
     if (g.loaded[g.gun] == 0) DrawCenteredText("PRESS R TO RELOAD", SCREEN_H / 2 + 70, 22, { 255, 120, 90, 255 });
@@ -202,9 +244,19 @@ inline void DrawGame(const Game& g, Vector2 mouse) {
     DrawWorld(g);
     EndMode2D();
     if (g.floor == 0) DrawOfficeArrow(g);
-    DrawSideButtons(g, mouse);
+    if (!g.won) DrawSideButtons(g, mouse);
     if (g.shopOpen) DrawShop(g, mouse);
+    if (g.panel != NO_PANEL) DrawPuzzlePanel(g, mouse);
     DrawHud(g);
+    if (g.partyTimer > 0) DrawConfetti(g);
+    if (g.won) {
+        DrawRectangle(0, 0, SCREEN_W, SCREEN_H, Fade(BLACK, 0.55f));
+        DrawCenteredText("YOU MADE IT TO THE PARTY!", 270, 64, { 255, 226, 122, 255 });
+        DrawCenteredText(TextFormat("TIME  %d:%02d", (int)g.gameTime / 60, (int)g.gameTime % 60), 390, 36, WHITE);
+        DrawCenteredText(TextFormat("ZOMBIES BEATEN  %d", g.kills), 440, 36, WHITE);
+        DrawCenteredText(TextFormat("COINS LEFT  %d", g.coins), 490, 36, GOLD);
+        DrawCenteredText("PRESS ENTER TO PLAY AGAIN", 600, 26, WHITE);
+    }
     if (g.fade != NO_FADE) {
         float dark = std::min(g.fadeTimer / FADE_SECONDS, 1.0f);
         DrawRectangle(0, 0, SCREEN_W, SCREEN_H, Fade(BLACK, g.fade == FADE_OUT ? dark : 1 - dark));

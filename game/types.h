@@ -19,6 +19,7 @@ struct Input {
     bool shop = false;
     bool hint = false;
     bool heal = false;
+    bool use = false;
     bool back = false;      // Escape
     int number = -1;        // number key 0 to 9
 };
@@ -81,6 +82,9 @@ struct PathGrid {
     float timer = 0.0f;
 };
 
+// Which window is open on top of the game.
+enum Panel { NO_PANEL, READING, KEYPAD, JUKEBOX, WIRES };
+
 enum FadeState { NO_FADE, FADE_OUT, FADE_IN };
 
 struct Game {
@@ -112,6 +116,27 @@ struct Game {
     float fadeTimer = 0.0f;
     int nextFloor = 0;
     bool nextFromAbove = false;
+
+    // puzzles
+    bool solved[8] = {};
+    int hintsBought[8] = {};
+    Panel panel = NO_PANEL;
+    std::string readTitle, readText;
+    std::string typed;                  // numbers typed on the keypad
+    int lobbyCode[4] = {};
+    int switchOrder[4] = {}, switchStep = 0;
+    bool switchOn[4] = {};
+    int cardSpot = 0;
+    bool searched[10] = {}, hasCard = false;
+    int song[5] = {}, songRound = 0, songStep = 0, songPressed = 0;
+    float songTimer = 0.0f;
+    bool songPlaying = false;
+    int wireGoal[5] = {}, wires[5] = {}, pickedWire = -1;
+    int bossCounts[4] = {};             // plants, paintings, clocks, stools
+
+    // the party
+    float partyTimer = 0.0f;
+    bool won = false;
 
     // world
     unsigned int seed = 1;
