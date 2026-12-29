@@ -12,6 +12,7 @@ inline Zombie MakeZombie(ZombieType type, Vector2 position, int health, float sp
     zombie.speed = speed;
     zombie.radius = type == BOSS ? 34 : 16;
     zombie.alive = true;
+    zombie.awake = true;
     zombie.type = type;
     zombie.health = zombie.maxHealth = health;
     return zombie;
@@ -47,11 +48,19 @@ inline void KillZombie(Game& g, Zombie& zombie) {
 inline void UpdateZombies(Game& g, float dt) {
     for (Zombie& zombie : g.zombies) {
         float distance = Distance(zombie.position, g.player);
-        if (distance > 2000) {
+        if (g.floor == 0 && distance > 2000) {
             zombie.alive = false;
             continue;
         }
-        if (zombie.hurtTimer > 0) zombie.hurtTimer -= dt;
+        if (zombie.hurtTimer > 0) {
+            zombie.hurtTimer -= dt;
+            zombie.awake = true;
+        }
+        if (!zombie.awake) {
+            // wake up when the player is close or can be seen
+            if (distance > 480 || (distance > 170 && !ClearLine(g, zombie.position, g.player, 2))) continue;
+            zombie.awake = true;
+        }
 
         bool canSpit = zombie.type != NORMAL && distance < SPITTER_RANGE && ClearLine(g, zombie.position, g.player, 4);
         bool walking = !(zombie.type == SPITTER && canSpit) && distance > g.playerRadius + zombie.radius;
