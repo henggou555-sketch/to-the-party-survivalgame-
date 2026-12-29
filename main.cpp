@@ -35,10 +35,38 @@ int main() {
     const int screenWidth = 1512;
     const int screenHeight = 906;
     InitWindow(screenWidth, screenHeight, "Khenggou's game");
+    InitAudioDevice();
+    Sound gunSound = LoadSound("driken5482-retro-laser-1-236669.mp3");
+
+    // 0 = down, 1 = up, 2 = left, 3 = right
+    Texture2D playerSprites[4][3] = {
+        { LoadTexture("player/looking at us standing still.png"),
+          LoadTexture("player/looking at us walking.png"),
+          LoadTexture("player/looking at us walking2.png") },
+        { LoadTexture("player/looking away standing still.png"),
+          LoadTexture("player/looking away walking.png"),
+          LoadTexture("player/looking away walking2.png") },
+        { LoadTexture("player/looking left standing.png"),
+          LoadTexture("player/looking left walking.png"),
+          LoadTexture("player/looking left standing.png") },
+        { LoadTexture("player/looking right standing.png"),
+          LoadTexture("player/looking right walking.png"),
+          LoadTexture("player/looking right standing.png") }
+    };
+    int facing = 0;
+    float walkTimer = 0.0f;
 
     Vector2 playerPosition = { (float)screenWidth / 2.0f, (float)screenHeight / 2.0f};
     float playerSpeed = 400.0f;
     int playerRadius = 20;
+
+    Camera2D camera = { 0 };
+    camera.offset = { screenWidth / 2.0f, screenHeight / 2.0f };
+    camera.target = playerPosition;
+    camera.zoom = 1.0f;
+    int tileSize = 100;
+    float despawnDistance = 1500.0f;
+    float zombieDespawnDistance = 2000.0f;
 
     int maxHealth = 100;
     int currentHealth = maxHealth;
@@ -126,13 +154,34 @@ int main() {
         if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT))  playerPosition.x -= playerSpeed * deltaTime;
         if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) playerPosition.x += playerSpeed * deltaTime;
 
-        if (playerPosition.y < playerRadius) playerPosition.y = playerRadius;
-        if (playerPosition.y > screenHeight - playerRadius) playerPosition.y = screenHeight - playerRadius;
-        if (playerPosition.x < playerRadius) playerPosition.x = playerRadius;
-        if (playerPosition.x > screenWidth - playerRadius) playerPosition.x = screenWidth - playerRadius;
+        int frame = 0;
+        if (!gameOver) {
+            bool moving = true;
+            if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT))       facing = 2;
+            else if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) facing = 3;
+            else if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP))    facing = 1;
+            else if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN))  facing = 0;
+            else moving = false;
+
+            if (moving) {
+                walkTimer += deltaTime;
+                frame = 1 + (int)(walkTimer / 0.15f) % 2;
+            }
+            else {
+                walkTimer = 0.0f;
+            }
+        }
+
+        camera.target = playerPosition;
+
+        // edges of what the camera can see, in world coordinates
+        float viewLeft = playerPosition.x - screenWidth / 2.0f;
+        float viewTop = playerPosition.y - screenHeight / 2.0f;
+        float viewRight = viewLeft + screenWidth;
+        float viewBottom = viewTop + screenHeight;
 
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && currentBullets > 0 && !gameOver) {
-            Vector2 mousePosition = GetMousePosition();
+            Vector2 mousePosition = GetScreenToWorld2D(GetMousePosition(), camera);
 
             float directionX = mousePosition.x - playerPosition.x;
             float directionY = mousePosition.y - playerPosition.y;
@@ -149,6 +198,7 @@ int main() {
             };
             bullets.push_back(newBullet);
             currentBullets--;
+            PlaySound(gunSound);
         }
 
         if (IsKeyPressed(KEY_R)) {
@@ -161,10 +211,12 @@ int main() {
 
             Vector2 spawnPosition;
             int side = GetRandomValue(0, 3);
-            if (side == 0)      spawnPosition = { (float)GetRandomValue(0, screenWidth), -30.0f };                 
-            else if (side == 1) spawnPosition = { (float)GetRandomValue(0, screenWidth), (float)screenHeight + 30 }; 
-            else if (side == 2) spawnPosition = { -30.0f, (float)GetRandomValue(0, screenHeight) };                 
-            else                spawnPosition = { (float)screenWidth + 30, (float)GetRandomValue(0, screenHeight) };  
+            float randomX = viewLeft + GetRandomValue(0, screenWidth);
+            float randomY = viewTop + GetRandomValue(0, screenHeight);
+            if (side == 0)      spawnPosition = { randomX, viewTop - 30 };
+            else if (side == 1) spawnPosition = { randomX, viewBottom + 30 };
+            else if (side == 2) spawnPosition = { viewLeft - 30, randomY };
+            else                spawnPosition = { viewRight + 30, randomY };
 
             bool spitter = (GetRandomValue(1, 4) == 1);
 
@@ -187,6 +239,11 @@ int main() {
                 float dirX = playerPosition.x - zombie.position.x;
                 float dirY = playerPosition.y - zombie.position.y;
                 float dist = sqrtf(dirX * dirX + dirY * dirY);
+
+                if (dist > zombieDespawnDistance) {
+                    zombie.alive = false;
+                    continue;
+                }
 
                 bool shouldMove = !zombie.isSpitter || dist > spitterRange;
 
@@ -217,15 +274,14 @@ int main() {
             acid.position.x += acid.speed.x * deltaTime;
             acid.position.y += acid.speed.y * deltaTime;
 
-            if (acid.position.x < 0 || acid.position.x > screenWidth ||
-                acid.position.y < 0 || acid.position.y > screenHeight) {
-                acid.active = false;
-                continue;
-            }
-
             float ax = acid.position.x - playerPosition.x;
             float ay = acid.position.y - playerPosition.y;
             float acidDistance = sqrtf(ax * ax + ay * ay);
+
+            if (acidDistance > despawnDistance) {
+                acid.active = false;
+                continue;
+            }
 
             if (acidDistance < (acidRadius + playerRadius)) {
                 acid.active = false;
@@ -298,8 +354,9 @@ int main() {
                 bullets[i].position.x += bullets[i].speed.x * deltaTime;
                 bullets[i].position.y += bullets[i].speed.y * deltaTime;
 
-                if (bullets[i].position.x < 0 || bullets[i].position.x > screenWidth ||
-                    bullets[i].position.y < 0 || bullets[i].position.y > screenHeight) {
+                float bx = bullets[i].position.x - playerPosition.x;
+                float by = bullets[i].position.y - playerPosition.y;
+                if (sqrtf(bx * bx + by * by) > despawnDistance) {
                     bullets[i].active = false;
                 }
             }
@@ -373,6 +430,24 @@ int main() {
         BeginDrawing();
         ClearBackground(RAYWHITE);
 
+        BeginMode2D(camera);
+
+        // only draw the ground tiles on screen, so the world never ends
+        int firstTileX = (int)floorf(viewLeft / tileSize);
+        int lastTileX = (int)floorf(viewRight / tileSize);
+        int firstTileY = (int)floorf(viewTop / tileSize);
+        int lastTileY = (int)floorf(viewBottom / tileSize);
+        for (int tx = firstTileX; tx <= lastTileX; tx++) {
+            for (int ty = firstTileY; ty <= lastTileY; ty++) {
+                // same tile always gets the same number, so the ground stays the same when you come back
+                unsigned int tileNumber = ((unsigned int)tx * 73856093u) ^ ((unsigned int)ty * 19349663u);
+                if (tileNumber % 7 == 0) {
+                    DrawRectangle(tx * tileSize, ty * tileSize, tileSize, tileSize, Fade(GREEN, 0.15f));
+                }
+                DrawRectangleLines(tx * tileSize, ty * tileSize, tileSize, tileSize, Fade(LIGHTGRAY, 0.5f));
+            }
+        }
+
         for (const auto& coin : droppedCoins) {
             if (coin.active) {
                 DrawCircleV(coin.position, coinRadius, GOLD);
@@ -397,8 +472,10 @@ int main() {
                 DrawCircleV(bullet.position, 5, MAROON);
             }
         }
-        Color playerColor = (damageCooldown > 0) ? RED : BLUE;
-        DrawCircleV(playerPosition, playerRadius, playerColor);
+        Color playerTint = (damageCooldown > 0) ? RED : WHITE;
+        DrawTextureV(playerSprites[facing][frame], { playerPosition.x - 48, playerPosition.y - 48 }, playerTint);
+
+        EndMode2D();
 
         DrawRectangleV(ammoBarPosition, {(float)ammoBarWidth, (float)ammoBarHeight}, LIGHTGRAY);
         Color ammoColor = (currentBullets <= 3) ? ORANGE : GOLD;
@@ -443,6 +520,11 @@ int main() {
         EndDrawing();
     }
 
+    for (auto& direction : playerSprites) {
+        for (auto& sprite : direction) UnloadTexture(sprite);
+    }
+    UnloadSound(gunSound);
+    CloseAudioDevice();
     CloseWindow();
     return 0;
 }
