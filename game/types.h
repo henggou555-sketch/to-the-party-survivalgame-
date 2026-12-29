@@ -38,6 +38,7 @@ struct Zombie {
     int facing;         // 0 = down, 1 = up, 2 = left, 3 = right
     float walkTimer;
     float hurtTimer;
+    bool awake;         // sleeping zombies stand still until they notice the player
 };
 
 struct Coin {
@@ -71,6 +72,8 @@ struct PathGrid {
     float timer = 0.0f;
 };
 
+enum FadeState { NO_FADE, FADE_OUT, FADE_IN };
+
 struct Game {
     // player
     Vector2 player = { 0, 0 };  // the spot on the ground between the player's feet
@@ -87,6 +90,14 @@ struct Game {
     int bulletsLeft = 12;
     int coins = 0;
     int kills = 0;
+
+    // the office
+    int floor = 0;              // 0 = outside
+    bool floorCleared[8] = {};
+    FadeState fade = NO_FADE;
+    float fadeTimer = 0.0f;
+    int nextFloor = 0;
+    bool nextFromAbove = false;
 
     // world
     unsigned int seed = 1;

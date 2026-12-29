@@ -1,6 +1,7 @@
 #pragma once
 #include "types.h"
 #include <cmath>
+#include <functional>
 #include <map>
 
 inline std::map<std::string, Texture2D> loadedArt;

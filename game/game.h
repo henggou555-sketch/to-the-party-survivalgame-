@@ -1,7 +1,6 @@
 #pragma once
-#include "combat.h"
+#include "floors.h"
 #include "outside.h"
-#include <functional>
 
 inline void StartGame(Game& g) {
     g = Game();
@@ -38,6 +37,15 @@ inline void MovePlayer(Game& g, const Input& in, float dt) {
 
 inline void MoveCamera(Game& g) {
     g.camera.target = { floorf(g.player.x), floorf(g.player.y - BODY_HEIGHT) };
+    if (g.floor > 0) {
+        // do not show too much of the darkness around the room
+        const float edge = 70;
+        float w = Plan(g.floor).width * GRID, h = Plan(g.floor).height * GRID;
+        float spaceX = std::max(0.0f, (w + edge * 2 - SCREEN_W) / 2), spaceY = std::max(0.0f, (h + WALL_HEIGHT + edge * 2 - SCREEN_H) / 2);
+        g.camera.target.x = floorf(std::clamp(g.camera.target.x, w / 2 - spaceX, w / 2 + spaceX));
+        g.camera.target.y = floorf(std::clamp(g.camera.target.y, (h - WALL_HEIGHT) / 2 - spaceY, (h - WALL_HEIGHT) / 2 + spaceY));
+        return;
+    }
     // look up at the office when the player gets close to it
     float close = 1.0f - std::clamp((Distance(g.player, g.officeDoor) - 200) / 900, 0.0f, 1.0f);
     g.camera.target.y -= floorf(close * 230);
@@ -59,26 +67,42 @@ inline void SpawnOutsideZombies(Game& g, float dt) {
     g.zombies.push_back(MakeZombie(spitter ? SPITTER : NORMAL, { x, y }, health, spitter ? 120 : 180));
 }
 
+// After dying you start this floor again. You keep your guns but lose a quarter of your coins.
+inline void TryAgain(Game& g) {
+    g.gameOver = false;
+    g.health = g.maxHealth;
+    g.damageCooldown = 0;
+    g.bulletsLeft = GUNS[g.gun].magazineSize;
+    g.coins -= g.coins / 4;
+    EnterFloor(g, g.floor, false);
+}
+
 inline void UpdateGame(Game& g, const Input& in, float dt) {
     dt = std::min(dt, 0.05f);
     if (g.messageTimer > 0) g.messageTimer -= dt;
     if (g.gameOver) {
-        if (in.enter) StartGame(g);
+        if (in.enter) TryAgain(g);
+        return;
+    }
+    if (g.fade != NO_FADE) {
+        UpdateFade(g, dt);
+        MoveCamera(g);
         return;
     }
     g.gameTime += dt;
     if (g.damageCooldown > 0) g.damageCooldown -= dt;
 
-    FindOutsideSolids(g);
+    if (g.floor == 0) FindOutsideSolids(g);
+    else              FindInsideSolids(g);
     MovePlayer(g, in, dt);
     MoveCamera(g);
 
     g.path.timer -= dt;
     if (g.path.timer <= 0) {
         g.path.timer = 0.25f;
-        UpdatePathGrid(g, { g.player.x - 1200, g.player.y - 900 }, 75, 57);
+        if (g.floor == 0) UpdatePathGrid(g, { g.player.x - 1200, g.player.y - 900 }, 75, 57);
+        else UpdatePathGrid(g, { 0, 0 }, (int)(Plan(g.floor).width * GRID / PathGrid::CELL), (int)(Plan(g.floor).height * GRID / PathGrid::CELL));
     }
-    SpawnOutsideZombies(g, dt);
 
     if (in.reload) g.bulletsLeft = GUNS[g.gun].magazineSize;
     Shoot(g, in);
@@ -86,16 +110,25 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
     UpdateBullets(g, dt);
     PickUpCoins(g);
     CleanUp(g);
+
+    if (g.floor > 0) UpdateFloor(g, dt);
+    else {
+        SpawnOutsideZombies(g, dt);
+        if (AtOfficeDoor(g)) ChangeFloor(g, 1, false);
+    }
 }
 
 inline void DrawWorld(const Game& g) {
     // things lower on the screen are closer to us, so draw from top to bottom
-    std::vector<std::pair<float, std::function<void()>>> layers;
-    DrawGround(g);
-    for (const Prop& prop : PropsNear(g, g.player)) {
-        layers.push_back({ prop.position.y - prop.depth / 2, [prop] { DrawArt(prop.art, prop.position.x, prop.position.y); } });
+    Layers layers;
+    if (g.floor > 0) DrawInside(g, layers);
+    else {
+        DrawGround(g);
+        for (const Prop& prop : PropsNear(g, g.player)) {
+            layers.push_back({ prop.position.y - prop.depth / 2, [prop] { DrawArt(prop.art, prop.position.x, prop.position.y); } });
+        }
+        layers.push_back({ g.officeDoor.y, [&g] { DrawOffice(g); } });
     }
-    layers.push_back({ g.officeDoor.y, [&g] { DrawOffice(g); } });
     for (const Coin& coin : g.droppedCoins) layers.push_back({ coin.position.y - 10, [&] { DrawCoin(coin, g.gameTime); } });
     for (const Zombie& zombie : g.zombies) layers.push_back({ zombie.position.y, [&] { DrawZombie(zombie); } });
     layers.push_back({ g.player.y, [&g] { DrawPlayer(g); } });
@@ -133,6 +166,11 @@ inline void DrawHud(const Game& g) {
     DrawText(TextFormat("COINS: %d", g.coins), 22, 86, 20, GOLD);
     DrawText(TextFormat("GUN: %s", GUNS[g.gun].name), 22, 110, 18, WHITE);
     DrawText(TextFormat("TIME: %d   KILLS: %d", (int)g.gameTime, g.kills), 22, 132, 18, WHITE);
+    if (g.floor > 0) {
+        const char* where = TextFormat("FLOOR %d / %d   %s", g.floor, TOP_FLOOR, Plan(g.floor).name);
+        DrawCenteredText(where, 16, 24, WHITE);
+        if (!g.zombies.empty()) DrawCenteredText(TextFormat("ZOMBIES LEFT: %d", (int)g.zombies.size()), 46, 18, { 255, 140, 120, 255 });
+    }
     if (g.bulletsLeft == 0) DrawCenteredText("PRESS R TO RELOAD", SCREEN_H / 2 + 70, 22, { 255, 120, 90, 255 });
     if (g.messageTimer > 0) DrawCenteredText(g.message.c_str(), SCREEN_H - 90, 24, WHITE);
 }
@@ -142,11 +180,15 @@ inline void DrawGame(const Game& g) {
     BeginMode2D(g.camera);
     DrawWorld(g);
     EndMode2D();
-    DrawOfficeArrow(g);
+    if (g.floor == 0) DrawOfficeArrow(g);
     DrawHud(g);
+    if (g.fade != NO_FADE) {
+        float dark = std::min(g.fadeTimer / FADE_SECONDS, 1.0f);
+        DrawRectangle(0, 0, SCREEN_W, SCREEN_H, Fade(BLACK, g.fade == FADE_OUT ? dark : 1 - dark));
+    }
     if (g.gameOver) {
         DrawRectangle(0, 0, SCREEN_W, SCREEN_H, Fade(BLACK, 0.6f));
         DrawCenteredText("GAME OVER", SCREEN_H / 2 - 60, 60, RED);
-        DrawCenteredText("PRESS ENTER TO PLAY AGAIN", SCREEN_H / 2 + 20, 24, WHITE);
+        DrawCenteredText("PRESS ENTER TO TRY THIS FLOOR AGAIN", SCREEN_H / 2 + 20, 24, WHITE);
     }
 }
