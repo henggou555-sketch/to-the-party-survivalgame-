@@ -74,10 +74,6 @@ inline void UseBandage(Game& g) {
     }
 }
 
-inline void BuyHint(Game& g) {
-    Say(g, "There is no puzzle here", 2);
-}
-
 inline void DrawIcon(const char* name, Rectangle box, float scale) {
     Texture2D& art = Art(name);
     float w = art.width * scale, h = art.height * scale;
