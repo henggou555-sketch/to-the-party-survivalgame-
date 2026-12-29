@@ -85,7 +85,8 @@ inline void DrawOfficeArrow(const Game& g) {
     if (distance < 420) return;
     float angle = atan2f(dy, dx);
     float bounce = sinf(g.gameTime * 4) * 6;
-    Vector2 spot = { SCREEN_W / 2.0f + cosf(angle) * (150 + bounce), SCREEN_H / 2.0f - BODY_HEIGHT + sinf(angle) * (150 + bounce) };
+    Vector2 center = GetWorldToScreen2D({ g.player.x, g.player.y - BODY_HEIGHT }, g.camera);
+    Vector2 spot = { center.x + cosf(angle) * (150 + bounce), center.y + sinf(angle) * (150 + bounce) };
     Texture2D& art = Art("outside/arrow");
     float w = art.width * ART_SCALE, h = art.height * ART_SCALE;
     DrawTexturePro(art, { 0, 0, (float)art.width, (float)art.height }, { spot.x, spot.y, w, h }, { w / 2, h / 2 }, angle * RAD2DEG, Fade(WHITE, 0.5f));

@@ -36,6 +36,13 @@ inline void MovePlayer(Game& g, const Input& in, float dt) {
     StayOutOfSolids(g, g.player, g.playerRadius);
 }
 
+inline void MoveCamera(Game& g) {
+    g.camera.target = { floorf(g.player.x), floorf(g.player.y - BODY_HEIGHT) };
+    // look up at the office when the player gets close to it
+    float close = 1.0f - std::clamp((Distance(g.player, g.officeDoor) - 200) / 900, 0.0f, 1.0f);
+    g.camera.target.y -= floorf(close * 230);
+}
+
 inline void SpawnOutsideZombies(Game& g, float dt) {
     g.spawnTimer += dt;
     if (g.spawnTimer < 2.0f || g.zombies.size() >= 25) return;
@@ -64,7 +71,7 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
 
     FindOutsideSolids(g);
     MovePlayer(g, in, dt);
-    g.camera.target = { floorf(g.player.x), floorf(g.player.y - BODY_HEIGHT) };
+    MoveCamera(g);
 
     g.path.timer -= dt;
     if (g.path.timer <= 0) {
