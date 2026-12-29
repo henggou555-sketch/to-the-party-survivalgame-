@@ -1,6 +1,7 @@
 #pragma once
 #include "floors.h"
 #include "outside.h"
+#include "shop.h"
 
 inline void StartGame(Game& g) {
     g = Game();
@@ -72,7 +73,7 @@ inline void TryAgain(Game& g) {
     g.gameOver = false;
     g.health = g.maxHealth;
     g.damageCooldown = 0;
-    g.bulletsLeft = GUNS[g.gun].magazineSize;
+    g.loaded[0] = GUNS[0].magazineSize;
     g.coins -= g.coins / 4;
     EnterFloor(g, g.floor, false);
 }
@@ -89,7 +90,23 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
         MoveCamera(g);
         return;
     }
+    if (g.shopOpen) {
+        UpdateShop(g, in);
+        return;
+    }
+    bool clickedShop = in.firePressed && CheckCollisionPointRec(in.mouse, SHOP_BUTTON);
+    bool clickedHint = in.firePressed && CheckCollisionPointRec(in.mouse, HINT_BUTTON);
+    if (in.shop || clickedShop) {
+        g.shopOpen = true;
+        return;
+    }
+    if (in.hint || clickedHint) {
+        BuyHint(g);
+        return;
+    }
+
     g.gameTime += dt;
+    if (g.fireTimer > 0) g.fireTimer -= dt;
     if (g.damageCooldown > 0) g.damageCooldown -= dt;
 
     if (g.floor == 0) FindOutsideSolids(g);
@@ -104,7 +121,9 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
         else UpdatePathGrid(g, { 0, 0 }, (int)(Plan(g.floor).width * GRID / PathGrid::CELL), (int)(Plan(g.floor).height * GRID / PathGrid::CELL));
     }
 
-    if (in.reload) g.bulletsLeft = GUNS[g.gun].magazineSize;
+    if (in.number >= 1 && in.number <= GUN_COUNT && g.ownsGun[in.number - 1]) g.gun = in.number - 1;
+    if (in.heal) UseBandage(g);
+    if (in.reload) Reload(g);
     Shoot(g, in);
     UpdateZombies(g, dt);
     UpdateBullets(g, dt);
@@ -160,9 +179,10 @@ inline void DrawBar(int x, int y, float full, Color color, const char* label) {
 }
 
 inline void DrawHud(const Game& g) {
-    DrawRectangleRounded({ 10, 10, 244, 146 }, 0.1f, 4, Fade(BLACK, 0.45f));
+    DrawRectangleRounded({ 10, 10, 244, 172 }, 0.1f, 4, Fade(BLACK, 0.45f));
     DrawBar(20, 20, (float)g.health / g.maxHealth, g.health <= 30 ? RED : Color{ 86, 176, 74, 255 }, TextFormat("HP %d", g.health));
-    DrawBar(20, 52, (float)g.bulletsLeft / GUNS[g.gun].magazineSize, { 214, 152, 48, 255 }, TextFormat("AMMO %d / %d", g.bulletsLeft, GUNS[g.gun].magazineSize));
+    DrawBar(20, 52, (float)g.loaded[g.gun] / GUNS[g.gun].magazineSize, { 214, 152, 48, 255 },
+            g.gun == 0 ? TextFormat("AMMO %d / %d", g.loaded[0], GUNS[0].magazineSize) : TextFormat("AMMO %d  (+%d)", g.loaded[g.gun], g.spareAmmo));
     DrawText(TextFormat("COINS: %d", g.coins), 22, 86, 20, GOLD);
     DrawText(TextFormat("GUN: %s", GUNS[g.gun].name), 22, 110, 18, WHITE);
     DrawText(TextFormat("TIME: %d   KILLS: %d", (int)g.gameTime, g.kills), 22, 132, 18, WHITE);
@@ -171,16 +191,19 @@ inline void DrawHud(const Game& g) {
         DrawCenteredText(where, 16, 24, WHITE);
         if (!g.zombies.empty()) DrawCenteredText(TextFormat("ZOMBIES LEFT: %d", (int)g.zombies.size()), 46, 18, { 255, 140, 120, 255 });
     }
-    if (g.bulletsLeft == 0) DrawCenteredText("PRESS R TO RELOAD", SCREEN_H / 2 + 70, 22, { 255, 120, 90, 255 });
+    DrawText(TextFormat("BANDAGES: %d  (F)", g.bandages), 22, 154, 18, WHITE);
+    if (g.loaded[g.gun] == 0) DrawCenteredText("PRESS R TO RELOAD", SCREEN_H / 2 + 70, 22, { 255, 120, 90, 255 });
     if (g.messageTimer > 0) DrawCenteredText(g.message.c_str(), SCREEN_H - 90, 24, WHITE);
 }
 
-inline void DrawGame(const Game& g) {
+inline void DrawGame(const Game& g, Vector2 mouse) {
     ClearBackground({ 20, 20, 28, 255 });
     BeginMode2D(g.camera);
     DrawWorld(g);
     EndMode2D();
     if (g.floor == 0) DrawOfficeArrow(g);
+    DrawSideButtons(g, mouse);
+    if (g.shopOpen) DrawShop(g, mouse);
     DrawHud(g);
     if (g.fade != NO_FADE) {
         float dark = std::min(g.fadeTimer / FADE_SECONDS, 1.0f);

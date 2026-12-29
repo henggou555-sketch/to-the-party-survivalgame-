@@ -29,20 +29,35 @@ inline void HurtPlayer(Game& g, int damage) {
 }
 
 inline void Shoot(Game& g, const Input& in) {
-    if (!in.firePressed || g.bulletsLeft <= 0) return;
+    const Gun& gun = GUNS[g.gun];
+    bool wantsToShoot = in.firePressed || (gun.automatic && in.fireDown);
+    if (!wantsToShoot || g.fireTimer > 0 || g.loaded[g.gun] <= 0) return;
     Vector2 aim = GetScreenToWorld2D(in.mouse, g.camera);
     float dx = aim.x - g.player.x, dy = aim.y - (g.player.y - BODY_HEIGHT);
     float distance = sqrtf(dx * dx + dy * dy);
     if (distance == 0) return;
-    g.bullets.push_back({ g.player, { dx / distance * 2000, dy / distance * 2000 }, GUNS[g.gun].damage, true });
-    g.bulletsLeft--;
+    g.bullets.push_back({ g.player, { dx / distance * 2000, dy / distance * 2000 }, gun.damage, true });
+    g.loaded[g.gun]--;
+    g.fireTimer = gun.fireDelay;
     PlaySound(gunSound);
+}
+
+inline void Reload(Game& g) {
+    int room = GUNS[g.gun].magazineSize - g.loaded[g.gun];
+    if (g.gun == 0) g.loaded[0] += room;    // the pistol never runs out
+    else {
+        int bullets = std::min(room, g.spareAmmo);
+        g.loaded[g.gun] += bullets;
+        g.spareAmmo -= bullets;
+        if (g.loaded[g.gun] == 0) Say(g, "No ammo left! Press 1 for your pistol or B for the shop", 3);
+    }
 }
 
 inline void KillZombie(Game& g, Zombie& zombie) {
     zombie.alive = false;
     g.kills++;
-    g.droppedCoins.push_back({ zombie.position, zombie.type == NORMAL ? 1 : 3, true });
+    g.droppedCoins.push_back({ zombie.position, zombie.type == NORMAL ? 1 : 3, 0, true });
+    if (GetRandomValue(1, 5) == 1) g.droppedCoins.push_back({ { zombie.position.x + 26, zombie.position.y + 4 }, 0, 12, true });
 }
 
 inline void UpdateZombies(Game& g, float dt) {
@@ -146,6 +161,7 @@ inline void PickUpCoins(Game& g) {
     for (Coin& coin : g.droppedCoins) {
         if (Distance(coin.position, g.player) < g.playerRadius + 24) {
             g.coins += coin.value;
+            g.spareAmmo += coin.ammo;
             coin.active = false;
         }
     }
@@ -189,6 +205,10 @@ inline void DrawPlayer(const Game& g) {
 
 inline void DrawCoin(const Coin& coin, float time) {
     float x = coin.position.x, y = coin.position.y + sinf(time * 5 + x) * 3;
+    if (coin.ammo > 0) {
+        DrawArt("icons/ammo", x, y + 20);
+        return;
+    }
     int size = coin.value > 1 ? 12 : 9;
     DrawCircle(x, y, size + 2, { 90, 56, 16, 255 });
     DrawCircle(x, y, size, GOLD);

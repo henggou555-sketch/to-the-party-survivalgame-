@@ -13,8 +13,14 @@ struct Input {
     Vector2 move = { 0, 0 };
     Vector2 mouse = { 0, 0 };
     bool firePressed = false;
+    bool fireDown = false;
     bool reload = false;
     bool enter = false;
+    bool shop = false;
+    bool hint = false;
+    bool heal = false;
+    bool back = false;      // Escape
+    int number = -1;        // number key 0 to 9
 };
 
 struct Bullet {
@@ -44,6 +50,7 @@ struct Zombie {
 struct Coin {
     Vector2 position;
     int value;
+    int ammo;           // more than 0 if this is dropped ammo instead of a coin
     bool active;
 };
 
@@ -52,14 +59,16 @@ struct Gun {
     int magazineSize;
     int damage;
     int price;
+    float fireDelay;    // seconds between shots
+    bool automatic;     // keeps shooting while the mouse is held
 };
 
 const Gun GUNS[] = {
-    { "Pistol",       12, 1, 0   },
-    { "Rifle",        20, 2, 75  },
-    { "SMG",          35, 2, 150 },
-    { "Machine Gun",  60, 3, 300 },
-    { "Minigun",     120, 4, 600 }
+    { "Pistol",       12, 1, 0,   0.12f, false },
+    { "Rifle",        20, 2, 75,  0.10f, false },
+    { "SMG",          35, 2, 150, 0.10f, true },
+    { "Machine Gun",  60, 3, 300, 0.09f, true },
+    { "Minigun",     120, 4, 600, 0.05f, true }
 };
 const int GUN_COUNT = 5;
 
@@ -87,7 +96,12 @@ struct Game {
 
     // guns and money
     int gun = 0;
-    int bulletsLeft = 12;
+    bool ownsGun[GUN_COUNT] = { true };
+    int loaded[GUN_COUNT] = { 12 };     // bullets in each gun
+    int spareAmmo = 0;                  // the pistol does not need any
+    float fireTimer = 0.0f;
+    int bandages = 0;
+    bool shopOpen = false;
     int coins = 0;
     int kills = 0;
 
