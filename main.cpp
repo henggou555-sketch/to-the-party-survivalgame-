@@ -9,8 +9,16 @@ Input ReadInput() {
     if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) in.move.x += 1;
     in.mouse = GetMousePosition();
     in.firePressed = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    in.fireDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
     in.reload = IsKeyPressed(KEY_R);
     in.enter = IsKeyPressed(KEY_ENTER);
+    in.shop = IsKeyPressed(KEY_B);
+    in.hint = IsKeyPressed(KEY_H);
+    in.heal = IsKeyPressed(KEY_F);
+    in.back = IsKeyPressed(KEY_ESCAPE);
+    for (int i = 0; i <= 9; i++) {
+        if (IsKeyPressed(KEY_ZERO + i) || IsKeyPressed(KEY_KP_0 + i)) in.number = i;
+    }
     return in;
 }
 
@@ -19,13 +27,15 @@ int main() {
     InitAudioDevice();
     LoadAssets();
     SetTargetFPS(60);
+    SetExitKey(KEY_NULL);   // Escape closes menus instead of the whole game
 
     Game game;
     StartGame(game);
     while (!WindowShouldClose()) {
-        UpdateGame(game, ReadInput(), GetFrameTime());
+        Input in = ReadInput();
+        UpdateGame(game, in, GetFrameTime());
         BeginDrawing();
-        DrawGame(game);
+        DrawGame(game, in.mouse);
         EndDrawing();
     }
 
