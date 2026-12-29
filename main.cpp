@@ -57,7 +57,7 @@ int main() {
     float walkTimer = 0.0f;
 
     Vector2 playerPosition = { (float)screenWidth / 2.0f, (float)screenHeight / 2.0f};
-    float playerSpeed = 400.0f;
+    float playerSpeed = 250.0f;
     int playerRadius = 20;
 
     Camera2D camera = { 0 };
@@ -123,14 +123,6 @@ int main() {
         if (gameOver) deltaTime = 0.0f;
 
         if (gameOver) {
-            if (IsKeyPressed(KEY_B) && currentGun + 1 < (int)guns.size()) {
-                int nextPrice = guns[currentGun + 1].price;
-                if (coins >= nextPrice) {
-                    coins -= nextPrice;
-                    currentGun++;
-                }
-            }
-
             if (IsKeyPressed(KEY_ENTER)) {
                 playerPosition = { (float)screenWidth / 2.0f, (float)screenHeight / 2.0f};
                 currentHealth = maxHealth;
@@ -502,18 +494,6 @@ int main() {
 
         if (gameOver) {
             DrawText("GAME OVER", screenWidth / 2 - MeasureText("GAME OVER", 60) / 2, screenHeight / 2 - 30, 60, RED);
-
-            const char* shopText;
-            if (currentGun + 1 < (int)guns.size()) {
-                Gun nextGun = guns[currentGun + 1];
-                shopText = TextFormat("PRESS 'B' TO BUY %s (%d ammo, dmg %d) FOR %d COINS",
-                                      nextGun.name, nextGun.magazineSize, nextGun.damage, nextGun.price);
-            }
-            else {
-                shopText = "YOU HAVE THE BEST GUN!";
-            }
-            Color shopColor = (currentGun + 1 < (int)guns.size() && coins >= guns[currentGun + 1].price) ? DARKGREEN : DARKGRAY;
-            DrawText(shopText, screenWidth / 2 - MeasureText(shopText, 22) / 2, screenHeight / 2 + 50, 22, shopColor);
             DrawText("PRESS ENTER TO PLAY AGAIN", screenWidth / 2 - MeasureText("PRESS ENTER TO PLAY AGAIN", 22) / 2,
                      screenHeight / 2 + 90, 22, DARKGRAY);
         }
