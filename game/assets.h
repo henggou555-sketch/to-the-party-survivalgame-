@@ -7,6 +7,24 @@
 inline std::map<std::string, Texture2D> loadedArt;
 inline Texture2D playerSprites[4][3];
 inline Sound gunSound;
+inline std::map<std::string, Sound> loadedSounds;
+
+inline Sound& GetSound(const std::string& name) {
+    auto found = loadedSounds.find(name);
+    if (found == loadedSounds.end()) found = loadedSounds.insert({ name, LoadSound(("sounds/" + name + ".wav").c_str()) }).first;
+    return found->second;
+}
+
+// Plays a sound from the sounds folder. Playing it again restarts it, so it never overlaps itself.
+inline void Play(const std::string& name) { PlaySound(GetSound(name)); }
+
+// Fast guns restart the sound at most 10 times a second so it does not turn into static.
+inline void PlayGunSound() {
+    static double lastTime = -1;
+    if (GetTime() - lastTime < 0.1) return;
+    lastTime = GetTime();
+    PlaySound(gunSound);
+}
 
 // Gets a picture from the art folder. It is only loaded the first time.
 inline Texture2D& Art(const std::string& name) {
@@ -38,6 +56,8 @@ inline void UnloadAssets() {
     for (auto& way : playerSprites)
         for (auto& sprite : way) UnloadTexture(sprite);
     UnloadSound(gunSound);
+    for (auto& sound : loadedSounds) UnloadSound(sound.second);
+    loadedSounds.clear();
 }
 
 // Draws art so its bottom center is at (x, y).

@@ -1,9 +1,10 @@
 #pragma once
 #include "floors.h"
 #include "outside.h"
-#include "party.h"
+#include "menus.h"
 
 inline void StartGame(Game& g) {
+    StopSound(GetSound("party"));
     g = Game();
     g.seed = GetRandomValue(1, 1000000000);
     // about one minute of walking, in a random direction
@@ -69,6 +70,12 @@ inline void SpawnOutsideZombies(Game& g, float dt) {
     g.zombies.push_back(MakeZombie(spitter ? SPITTER : NORMAL, { x, y }, health, spitter ? 120 : 180));
 }
 
+// The title screen looks at the front of the office.
+inline void ShowOfficeOnTitle(Game& g) {
+    g.player = { g.officeDoor.x + sinf(g.gameTime * 0.3f) * 60, g.officeDoor.y + 130 };
+    g.camera.target = { floorf(g.player.x), floorf(g.officeDoor.y - 190) };
+}
+
 // After dying you start this floor again. You keep your guns but lose a quarter of your coins.
 inline void TryAgain(Game& g) {
     g.gameOver = false;
@@ -81,9 +88,26 @@ inline void TryAgain(Game& g) {
 
 inline void UpdateGame(Game& g, const Input& in, float dt) {
     dt = std::min(dt, 0.05f);
+    if (in.mute) SetMasterVolume(GetMasterVolume() > 0 ? 0 : 1);
+    if (g.onTitle) {
+        g.gameTime += dt;
+        ShowOfficeOnTitle(g);
+        int clicked = ClickedMenu(in, 2);
+        if (clicked == 0 || in.enter) StartGame(g);
+        if (clicked == 1) g.quit = true;
+        return;
+    }
+    if (g.paused) {
+        int clicked = ClickedMenu(in, 3);
+        if (clicked == 0 || in.back) g.paused = false;
+        if (clicked == 1) StartGame(g);
+        if (clicked == 2) g.quit = true;
+        return;
+    }
     if (g.messageTimer > 0) g.messageTimer -= dt;
     if (g.won) {
         g.partyTimer += dt;
+        if (!IsSoundPlaying(GetSound("party"))) Play("party");
         if (in.enter) StartGame(g);
         return;
     }
@@ -106,6 +130,10 @@ inline void UpdateGame(Game& g, const Input& in, float dt) {
     }
     bool clickedShop = in.firePressed && CheckCollisionPointRec(in.mouse, SHOP_BUTTON);
     bool clickedHint = in.firePressed && CheckCollisionPointRec(in.mouse, HINT_BUTTON);
+    if (in.back || (in.firePressed && CheckCollisionPointRec(in.mouse, PAUSE_BUTTON))) {
+        g.paused = true;
+        return;
+    }
     if (in.shop || clickedShop) {
         g.shopOpen = true;
         return;
@@ -172,7 +200,7 @@ inline void DrawWorld(const Game& g) {
     }
     for (const Coin& coin : g.droppedCoins) layers.push_back({ coin.position.y - 10, [&] { DrawCoin(coin, g.gameTime); } });
     for (const Zombie& zombie : g.zombies) layers.push_back({ zombie.position.y, [&] { DrawZombie(zombie); } });
-    layers.push_back({ g.player.y, [&g] { DrawPlayer(g); } });
+    if (!g.onTitle) layers.push_back({ g.player.y, [&g] { DrawPlayer(g); } });
     std::stable_sort(layers.begin(), layers.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (auto& layer : layers) layer.second();
 
@@ -235,7 +263,7 @@ inline void DrawHud(const Game& g) {
     }
     DrawText(TextFormat("BANDAGES: %d  (F)", g.bandages), 22, 154, 18, WHITE);
     if (g.loaded[g.gun] == 0) DrawCenteredText("PRESS R TO RELOAD", SCREEN_H / 2 + 70, 22, { 255, 120, 90, 255 });
-    if (g.messageTimer > 0) DrawCenteredText(g.message.c_str(), SCREEN_H - 90, 24, WHITE);
+    if (g.messageTimer > 0 && !g.paused) DrawCenteredText(g.message.c_str(), SCREEN_H - 90, 24, WHITE);
 }
 
 inline void DrawGame(const Game& g, Vector2 mouse) {
@@ -243,8 +271,15 @@ inline void DrawGame(const Game& g, Vector2 mouse) {
     BeginMode2D(g.camera);
     DrawWorld(g);
     EndMode2D();
+    if (g.onTitle) {
+        DrawTitleScreen(g, mouse);
+        return;
+    }
     if (g.floor == 0) DrawOfficeArrow(g);
-    if (!g.won) DrawSideButtons(g, mouse);
+    if (!g.won) {
+        DrawSideButtons(g, mouse);
+        DrawPauseButton(mouse);
+    }
     if (g.shopOpen) DrawShop(g, mouse);
     if (g.panel != NO_PANEL) DrawPuzzlePanel(g, mouse);
     DrawHud(g);
@@ -266,4 +301,5 @@ inline void DrawGame(const Game& g, Vector2 mouse) {
         DrawCenteredText("GAME OVER", SCREEN_H / 2 - 60, 60, RED);
         DrawCenteredText("PRESS ENTER TO TRY THIS FLOOR AGAIN", SCREEN_H / 2 + 20, 24, WHITE);
     }
+    if (g.paused) DrawPauseMenu(g, mouse);
 }

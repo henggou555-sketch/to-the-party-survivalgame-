@@ -16,6 +16,7 @@ const FamilyMember FAMILY[] = {
 const float PARTY_SECONDS = 6.0f;
 
 inline void UpdateParty(Game& g, float dt) {
+    if (!IsSoundPlaying(GetSound("party"))) Play("party");
     if (g.partyTimer > 0) {
         g.partyTimer += dt;
         if (g.partyTimer > PARTY_SECONDS) g.won = true;
