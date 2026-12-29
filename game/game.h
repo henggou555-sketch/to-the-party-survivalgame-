@@ -1,0 +1,145 @@
+#pragma once
+#include "combat.h"
+#include "outside.h"
+#include <functional>
+
+inline void StartGame(Game& g) {
+    g = Game();
+    g.seed = GetRandomValue(1, 1000000000);
+    // about one minute of walking, in a random direction
+    float angle = GetRandomValue(0, 359) * DEG2RAD;
+    g.officeDoor = { floorf(cosf(angle) * 15000), floorf(sinf(angle) * 15000) };
+    g.camera.offset = { SCREEN_W / 2.0f, SCREEN_H / 2.0f };
+    g.camera.zoom = 1.0f;
+    g.camera.target = g.player;
+    ResetGround(g.seed);
+    Say(g, "Follow the arrow to the office. Your family is at the party on the top floor!", 7);
+}
+
+inline void MovePlayer(Game& g, const Input& in, float dt) {
+    float length = sqrtf(in.move.x * in.move.x + in.move.y * in.move.y);
+    g.frame = 0;
+    if (length > 0) {
+        // dividing by the length keeps diagonals the same speed
+        g.player.x += in.move.x / length * g.playerSpeed * dt;
+        g.player.y += in.move.y / length * g.playerSpeed * dt;
+        if (in.move.x < 0)      g.facing = 2;
+        else if (in.move.x > 0) g.facing = 3;
+        else if (in.move.y < 0) g.facing = 1;
+        else                    g.facing = 0;
+        g.walkTimer += dt;
+        g.frame = 1 + (int)(g.walkTimer / 0.15f) % 2;
+    }
+    else {
+        g.walkTimer = 0;
+    }
+    StayOutOfSolids(g, g.player, g.playerRadius);
+}
+
+inline void SpawnOutsideZombies(Game& g, float dt) {
+    g.spawnTimer += dt;
+    if (g.spawnTimer < 2.0f || g.zombies.size() >= 25) return;
+    g.spawnTimer = 0;
+    float x = g.player.x + GetRandomValue(-SCREEN_W / 2, SCREEN_W / 2), y = g.player.y + GetRandomValue(-SCREEN_H / 2, SCREEN_H / 2);
+    int side = GetRandomValue(0, 3);
+    if (side == 0)      y = g.player.y - SCREEN_H / 2.0f - 60;
+    else if (side == 1) y = g.player.y + SCREEN_H / 2.0f + 90;
+    else if (side == 2) x = g.player.x - SCREEN_W / 2.0f - 60;
+    else                x = g.player.x + SCREEN_W / 2.0f + 60;
+    if (InsideSolid(g, { x, y }, 20)) return;
+    bool spitter = GetRandomValue(1, 4) == 1;
+    int health = std::min(1 + (int)(g.gameTime / 30), 4);
+    g.zombies.push_back(MakeZombie(spitter ? SPITTER : NORMAL, { x, y }, health, spitter ? 120 : 180));
+}
+
+inline void UpdateGame(Game& g, const Input& in, float dt) {
+    dt = std::min(dt, 0.05f);
+    if (g.messageTimer > 0) g.messageTimer -= dt;
+    if (g.gameOver) {
+        if (in.enter) StartGame(g);
+        return;
+    }
+    g.gameTime += dt;
+    if (g.damageCooldown > 0) g.damageCooldown -= dt;
+
+    FindOutsideSolids(g);
+    MovePlayer(g, in, dt);
+    g.camera.target = { floorf(g.player.x), floorf(g.player.y - BODY_HEIGHT) };
+
+    g.path.timer -= dt;
+    if (g.path.timer <= 0) {
+        g.path.timer = 0.25f;
+        UpdatePathGrid(g, { g.player.x - 1200, g.player.y - 900 }, 75, 57);
+    }
+    SpawnOutsideZombies(g, dt);
+
+    if (in.reload) g.bulletsLeft = GUNS[g.gun].magazineSize;
+    Shoot(g, in);
+    UpdateZombies(g, dt);
+    UpdateBullets(g, dt);
+    PickUpCoins(g);
+    CleanUp(g);
+}
+
+inline void DrawWorld(const Game& g) {
+    // things lower on the screen are closer to us, so draw from top to bottom
+    std::vector<std::pair<float, std::function<void()>>> layers;
+    DrawGround(g);
+    for (const Prop& prop : PropsNear(g, g.player)) {
+        layers.push_back({ prop.position.y - prop.depth / 2, [prop] { DrawArt(prop.art, prop.position.x, prop.position.y); } });
+    }
+    layers.push_back({ g.officeDoor.y, [&g] { DrawOffice(g); } });
+    for (const Coin& coin : g.droppedCoins) layers.push_back({ coin.position.y - 10, [&] { DrawCoin(coin, g.gameTime); } });
+    for (const Zombie& zombie : g.zombies) layers.push_back({ zombie.position.y, [&] { DrawZombie(zombie); } });
+    layers.push_back({ g.player.y, [&g] { DrawPlayer(g); } });
+    std::stable_sort(layers.begin(), layers.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (auto& layer : layers) layer.second();
+
+    for (const Bullet& acid : g.acid) {
+        DrawCircle(acid.position.x, acid.position.y - BODY_HEIGHT, 9, { 60, 90, 20, 255 });
+        DrawCircle(acid.position.x, acid.position.y - BODY_HEIGHT, 7, LIME);
+    }
+    for (const Bullet& bullet : g.bullets) {
+        DrawRectangle(bullet.position.x - 4, bullet.position.y - BODY_HEIGHT - 4, 8, 8, { 60, 40, 20, 255 });
+        DrawRectangle(bullet.position.x - 3, bullet.position.y - BODY_HEIGHT - 3, 6, 6, { 255, 220, 110, 255 });
+    }
+}
+
+inline void DrawCenteredText(const char* text, int y, int size, Color color) {
+    int x = SCREEN_W / 2 - MeasureText(text, size) / 2;
+    DrawText(text, x + 2, y + 2, size, Fade(BLACK, 0.6f));
+    DrawText(text, x, y, size, color);
+}
+
+inline void DrawBar(int x, int y, float full, Color color, const char* label) {
+    DrawRectangle(x, y, 220, 24, { 27, 26, 38, 255 });
+    DrawRectangle(x + 3, y + 3, 214, 18, { 70, 72, 88, 255 });
+    DrawRectangle(x + 3, y + 3, (int)(214 * full), 18, color);
+    DrawRectangle(x + 3, y + 3, (int)(214 * full), 5, Fade(WHITE, 0.25f));
+    DrawText(label, x + 10, y + 4, 18, WHITE);
+}
+
+inline void DrawHud(const Game& g) {
+    DrawRectangleRounded({ 10, 10, 244, 146 }, 0.1f, 4, Fade(BLACK, 0.45f));
+    DrawBar(20, 20, (float)g.health / g.maxHealth, g.health <= 30 ? RED : Color{ 86, 176, 74, 255 }, TextFormat("HP %d", g.health));
+    DrawBar(20, 52, (float)g.bulletsLeft / GUNS[g.gun].magazineSize, { 214, 152, 48, 255 }, TextFormat("AMMO %d / %d", g.bulletsLeft, GUNS[g.gun].magazineSize));
+    DrawText(TextFormat("COINS: %d", g.coins), 22, 86, 20, GOLD);
+    DrawText(TextFormat("GUN: %s", GUNS[g.gun].name), 22, 110, 18, WHITE);
+    DrawText(TextFormat("TIME: %d   KILLS: %d", (int)g.gameTime, g.kills), 22, 132, 18, WHITE);
+    if (g.bulletsLeft == 0) DrawCenteredText("PRESS R TO RELOAD", SCREEN_H / 2 + 70, 22, { 255, 120, 90, 255 });
+    if (g.messageTimer > 0) DrawCenteredText(g.message.c_str(), SCREEN_H - 90, 24, WHITE);
+}
+
+inline void DrawGame(const Game& g) {
+    ClearBackground({ 20, 20, 28, 255 });
+    BeginMode2D(g.camera);
+    DrawWorld(g);
+    EndMode2D();
+    DrawOfficeArrow(g);
+    DrawHud(g);
+    if (g.gameOver) {
+        DrawRectangle(0, 0, SCREEN_W, SCREEN_H, Fade(BLACK, 0.6f));
+        DrawCenteredText("GAME OVER", SCREEN_H / 2 - 60, 60, RED);
+        DrawCenteredText("PRESS ENTER TO PLAY AGAIN", SCREEN_H / 2 + 20, 24, WHITE);
+    }
+}
